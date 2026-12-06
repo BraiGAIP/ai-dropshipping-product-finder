@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Status** | Living document (auto-synced to GitHub + Google Drive) |
 | **Owner** | Brai Oy — Hans Ekholm |
 | **Last updated** | 2026-12-06 |
@@ -147,6 +147,18 @@ profiles (credits, scans_used_week)  ◄──────  user_subscriptions (
 | Refund | `CANCELLATION` sets `expires_at` to refund time → access ends |
 | Security | RLS: users read only their own rows; all writes via service role / security-definer functions |
 
+### 4.2 Product Feed & TRUE Score UI (v1.3)
+
+| Component | File | Spec |
+|---|---|---|
+| Feed screen | `mobile/src/screens/ProductFeedScreen.tsx` | Header tier badge (FREE · n left / PRO), filter button, tabs: All · Trending Now (sort by 7d growth) · Health & Beauty · Pets · Kids · Smart Gadgets; virtualized `FlatList`, infinite scroll, pull-to-refresh, "N new products" banner |
+| Product card | `mobile/src/components/ProductCard.tsx` | Swipeable image gallery; **TRUE badge** green >85 / yellow 70–84 / red <70; **7d growth badge**; **margin bar** cost → retail → profit with x-multiple (yellow if <3x); 1-Click Import, Ad Spy & Angles, wishlist ★ |
+| Filters | `mobile/src/components/FilterDrawer.tsx` | Sliders: min profit $, min TRUE score, min 7d growth %; toggles: USA stock / EU stock / China direct |
+| Data hook | `mobile/src/hooks/useProductFeed.ts` | `get_feed()` RPC, 20/page, 60 s in-memory cache per filter set, optimistic wishlist, Realtime broadcast `feed:new_product` |
+| Backend | `supabase/migrations/0005_product_feed.sql` | `scanned_products` (+images, fulfillment, true_score_total, generated profit), `product_unlocks`, `get_feed()`, `unlock_product()` |
+
+**Tier rule (server-enforced):** free users get every row with score + growth teasers, but **title, costs, profit, supplier URL and extra images are nulled** until unlocked. Unlocking spends one of the **3 weekly free scans** (`unlock_product()` → `consume_scan()`); the app blurs locked cards. Pro users see everything; 1-Click Import and Ad Spy open the paywall for free users. Direct `scanned_products` reads are Pro-only (RLS), so the blur cannot be bypassed via the API.
+
 ---
 
 ## 5. Go-To-Market & Acquisition
@@ -187,15 +199,17 @@ profiles (credits, scans_used_week)  ◄──────  user_subscriptions (
 | **v1.0** | Business plan + sync engine | 2026-12 ✅ |
 | **v1.1** | Supabase DB schema + RLS + migrations | 2026-12 ✅ |
 | **v1.2** | RevenueCat integration (entitlements, webhook, paywall) | 2026-12 ✅ |
-| v1.3 | TRUE scoring pipeline (data provider + Claude scoring) | 2027-01 |
-| v1.4 | 1-click import: Shopify + AutoDS | 2027-02 |
-| v1.5 | Expo app beta (TestFlight / Play internal) + web portal | 2027-02 |
+| **v1.3** | Product Feed & TRUE Score UI (feed RPC, tier locking, filters) | 2026-12 ✅ |
+| v1.4 | TRUE scoring pipeline (data provider + Claude scoring) → fills `scanned_products` | 2027-01 |
+| v1.5 | 1-click import drawer: Shopify + TikTok Shop + AutoDS; Ad angles generation | 2027-02 |
+| v1.6 | Auth screens, Expo beta (TestFlight / Play internal) + web portal | 2027-02 |
 | v2.0 | Public launch + creator affiliate program | 2027-03 |
 
 ### Revision Log
 
 | Version | Date | Change | Author |
 |---|---|---|---|
+| 1.3 | 2026-12-06 | Product Feed & TRUE Score UI: feed screen, product card, filter drawer, `useProductFeed`; `scanned_products` + server-side tier locking; roadmap shifted (scoring pipeline → v1.4) | Brai Oy / Claude |
 | 1.2 | 2026-12-06 | RevenueCat monetization: entitlement `pro_access`, `pro_monthly` $19.99 / `pro_annual` $199.99 / `credits_5_pack` $9.99; `user_subscriptions` table + webhook; Expo app shell with `useSubscription`, `PaywallScreen`, `FeatureGateModal`; unit economics recalculated | Brai Oy / Claude |
 | 1.1 | 2026-12-06 | Supabase project `roeqjtorlmlyaursqojh` (eu-north-1) created; core schema (11 tables, RLS, free-scan gate) applied; credit packs never expire | Brai Oy / Claude |
 | 1.0 | 2026-12-06 | Initial plan; affiliate & fee figures verified against vendor pages; Expo chosen; sync engine added | Brai Oy / Claude |
