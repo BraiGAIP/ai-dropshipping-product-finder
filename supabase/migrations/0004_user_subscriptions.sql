@@ -16,7 +16,8 @@ create policy "own subscription read" on public.user_subscriptions for select to
   using ((select auth.uid()) = user_id);
 -- no insert/update/delete policies: only the webhook (service role, security definer fn) writes
 
-alter table public.profiles drop column plan, drop column pro_expires_at;
+-- profiles.plan / profiles.pro_expires_at are now unused (Pro state lives in user_subscriptions).
+-- Left in place on purpose (removing them needs a manual confirm); see docs/REVENUECAT_SETUP.md cleanup note.
 
 create function public.has_pro(uid uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.user_subscriptions s where s.user_id = uid and s.expires_at > now());
