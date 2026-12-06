@@ -41,9 +41,9 @@
 | Tier | Price | Includes |
 |---|---|---|
 | **Free** | $0 | 3 TRUE scans/week, basic metrics (trend score, est. margin) |
-| **Pro Monthly** | **$24.99/mo** (test range $19.99–$29.99) | Unlimited TRUE scans, 1-click import (Shopify / TikTok Shop), Ad Spy, AI Video Hook Generator |
-| **Pro Annual** | **$179.99/yr** [EST] (~40% off) | Same as Pro; improves cash flow and retention |
-| **Credit Packs** (consumable IAP) | 5 credits $9.99 / 20 credits $29.99 [EST] | Deep-dive audit of a single viral product URL (supplier match, margin, saturation, ad angles) |
+| **Pro Monthly** (`pro_monthly`) | **$19.99/mo** (test range $19.99–$29.99) | Unlimited TRUE scans, 1-click import (Shopify / TikTok Shop), Ad Spy, AI Video Hook Generator |
+| **Pro Annual** (`pro_annual`) | **$199.99/yr** (~17% off monthly) | Same as Pro; improves cash flow and retention |
+| **Credit Pack** (`credits_5_pack`, consumable IAP) | 5 credits $9.99, never expire | Deep-dive audit of a single viral product URL (supplier match, margin, saturation, ad angles) |
 
 **Platform fees [VERIFIED 2026-12]:**
 - **Apple:** 15% via App Store Small Business Program (< $1M/yr proceeds) — enroll Brai Oy before launch. Standard 30% (26% EU) otherwise; 15% after a subscriber's first paid year.
@@ -55,14 +55,14 @@
 
 | Line | Value | Basis |
 |---|---|---|
-| Gross price | $24.99 | Plan price |
-| Store fee (15%) | –$3.75 | [VERIFIED] SBP / Play |
-| RevenueCat (1%) | –$0.25 | [VERIFIED] above $2.5K MTR |
+| Gross price | $19.99 | Plan price |
+| Store fee (15%) | –$3.00 | [VERIFIED] SBP / Play |
+| RevenueCat (1%) | –$0.20 | [VERIFIED] above $2.5K MTR |
 | AI inference + data APIs | –$3.00 | [EST] ~150 scans/mo; cache shared scans across users |
 | Supabase / infra | –$0.30 | [EST] |
-| **Contribution margin** | **≈ $17.70 (71%)** | [EST] |
+| **Contribution margin** | **≈ $13.49 (67%)** | [EST] |
 
-**Targets [EST]:** free→paid conversion 3–5%; monthly churn ≤ 8%; LTV ≈ $17.70 / 0.08 ≈ **$220**; target blended CAC ≤ **$60** (LTV:CAC ≥ 3.5).
+**Targets [EST]:** free→paid conversion 3–5%; monthly churn ≤ 8%; LTV ≈ $13.49 / 0.08 ≈ **$169**; target blended CAC ≤ **$48** (LTV:CAC ≥ 3.5). Price test: $24.99 / $29.99 via RevenueCat Experiments once traffic allows.
 
 ### Stream B — Partner Affiliate Engine
 
@@ -94,7 +94,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 | Fulfillment & sourcing | **AutoDS API**, **Zendrop**, **CJ Dropshipping API**, **AliExpress Open Platform** | Supplier match, landed cost, push-to-store | CJ & AliExpress have open developer APIs; AutoDS/Zendrop access via partnership |
 | Market signals | TikTok Shop sales data (3rd-party: e.g. Kalodata / FastMoss-type providers), **DataForSEO / OpenSEO**, Google Trends | 7/30-day spike detection, search demand | **Risk:** no official public API exposes competitors' TikTok Shop sales → license a data provider; avoid ToS-violating scraping |
 | AI | **Claude API** (primary: scoring, hooks) / OpenAI (fallback) | TRUE scoring, ad angles, video hook scripts | Route cheap model for bulk scoring, top model for final audit |
-| Payments | **RevenueCat** + Apple IAP + Google Play Billing (+ Stripe for EU web checkout) | Subscriptions & credit packs | Entitlements: `pro`, consumable `audit_credit` |
+| Payments | **RevenueCat** + Apple IAP + Google Play Billing (+ Stripe for EU web checkout) | Subscriptions & credit packs | Entitlement `pro_access`; products `pro_monthly`, `pro_annual`, `credits_5_pack` |
 
 ---
 
@@ -125,6 +125,28 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 - **Security:** RLS on every user table; service-role key only inside Edge Functions; partner OAuth tokens encrypted (Supabase Vault).
 - **Cost control:** products are scanned **once globally** and shared across users; users pay only for personalized filters → AI cost scales with catalog, not with user count.
 
+### 4.1 Monetization architecture (v1.2)
+
+```
+App (Expo) ── Purchases.logIn(supabase user id) ──► RevenueCat ──► App Store / Google Play
+   │  useSubscription(): RC listener (instant) + Supabase Realtime (server truth)
+   │                                              │ webhook (Authorization header)
+   ▼                                              ▼
+Supabase RPC consume_scan() / consume_credit()   Edge Function revenuecat-webhook
+   │                                              │ apply_revenuecat_event(): idempotent on event.id
+   ▼                                              ▼
+profiles (credits, scans_used_week)  ◄──────  user_subscriptions (status, expires_at)
+```
+
+| Rule | Implementation |
+|---|---|
+| Pro access | `user_subscriptions.expires_at > now()` (`has_pro()`), entitlement `pro_access` |
+| Free tier | `consume_scan()`: 3 scans per ISO week, then app shows `FeatureGateModal` → `PaywallScreen` |
+| Credits | `credits_5_pack` → +5 credits on `NON_RENEWING_PURCHASE`; `consume_credit()` spends 1; never expire |
+| Cancellation | status `cancelled`, access kept until period end; `EXPIRATION` → `expired` |
+| Refund | `CANCELLATION` sets `expires_at` to refund time → access ends |
+| Security | RLS: users read only their own rows; all writes via service role / security-definer functions |
+
 ---
 
 ## 5. Go-To-Market & Acquisition
@@ -140,7 +162,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
    - Waitlist on `ai-product-finder.brai.fi`; early users get 1 month Pro free.
 4. **ASO:** keywords "dropshipping", "product research", "TikTok Shop winning products".
 
-**Launch KPIs (first 90 days) [EST]:** 10k installs · 400 Pro subs · MRR ≈ $10k · D30 retention ≥ 20%.
+**Launch KPIs (first 90 days) [EST]:** 10k installs · 400 Pro subs · MRR ≈ $8k · D30 retention ≥ 20%.
 
 ---
 
@@ -164,7 +186,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 |---|---|---|
 | **v1.0** | Business plan + sync engine | 2026-12 ✅ |
 | **v1.1** | Supabase DB schema + RLS + migrations | 2026-12 ✅ |
-| **v1.2** | RevenueCat integration (entitlements, webhook, paywall) | 2026-12 ✅ backend; paywall UI ships with app (v1.5) |
+| **v1.2** | RevenueCat integration (entitlements, webhook, paywall) | 2026-12 ✅ |
 | v1.3 | TRUE scoring pipeline (data provider + Claude scoring) | 2027-01 |
 | v1.4 | 1-click import: Shopify + AutoDS | 2027-02 |
 | v1.5 | Expo app beta (TestFlight / Play internal) + web portal | 2027-02 |
@@ -174,7 +196,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 
 | Version | Date | Change | Author |
 |---|---|---|---|
-| 1.2 | 2026-12-06 | RevenueCat backend: webhook Edge Function, `pro` entitlement via `pro_expires_at`, credit packs `audit_credits_5/20`, setup spec in docs/REVENUECAT_SETUP.md | Brai Oy / Claude |
+| 1.2 | 2026-12-06 | RevenueCat monetization: entitlement `pro_access`, `pro_monthly` $19.99 / `pro_annual` $199.99 / `credits_5_pack` $9.99; `user_subscriptions` table + webhook; Expo app shell with `useSubscription`, `PaywallScreen`, `FeatureGateModal`; unit economics recalculated | Brai Oy / Claude |
 | 1.1 | 2026-12-06 | Supabase project `roeqjtorlmlyaursqojh` (eu-north-1) created; core schema (11 tables, RLS, free-scan gate) applied; credit packs never expire | Brai Oy / Claude |
 | 1.0 | 2026-12-06 | Initial plan; affiliate & fee figures verified against vendor pages; Expo chosen; sync engine added | Brai Oy / Claude |
 
