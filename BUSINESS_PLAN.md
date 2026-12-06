@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Status** | Living document (auto-synced to GitHub + Google Drive) |
 | **Owner** | Brai Oy — Hans Ekholm |
 | **Last updated** | 2026-12-06 |
@@ -164,7 +164,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 |---|---|---|
 | **v1.0** | Business plan + sync engine | 2026-12 ✅ |
 | **v1.1** | Supabase DB schema + RLS + migrations | 2026-12 ✅ |
-| **v1.2** | RevenueCat integration (entitlements, webhook, paywall) | 2027-01 |
+| **v1.2** | RevenueCat integration (entitlements, webhook, paywall) | 2026-12 ✅ backend; paywall UI ships with app (v1.5) |
 | v1.3 | TRUE scoring pipeline (data provider + Claude scoring) | 2027-01 |
 | v1.4 | 1-click import: Shopify + AutoDS | 2027-02 |
 | v1.5 | Expo app beta (TestFlight / Play internal) + web portal | 2027-02 |
@@ -174,6 +174,7 @@ Every "1-click import" and store-setup flow routes through partner sign-ups with
 
 | Version | Date | Change | Author |
 |---|---|---|---|
+| 1.2 | 2026-12-06 | RevenueCat backend: webhook Edge Function, `pro` entitlement via `pro_expires_at`, credit packs `audit_credits_5/20`, setup spec in docs/REVENUECAT_SETUP.md | Brai Oy / Claude |
 | 1.1 | 2026-12-06 | Supabase project `roeqjtorlmlyaursqojh` (eu-north-1) created; core schema (11 tables, RLS, free-scan gate) applied; credit packs never expire | Brai Oy / Claude |
 | 1.0 | 2026-12-06 | Initial plan; affiliate & fee figures verified against vendor pages; Expo chosen; sync engine added | Brai Oy / Claude |
 
